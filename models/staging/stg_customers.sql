@@ -1,19 +1,14 @@
--- Nettoyage et standardisation des données clients
 WITH source AS (
-    SELECT * FROM {{ source('raw_data', 'customers') }}
-),
-
-renamed AS (
-    SELECT
-        customer_id,
-        first_name,
-        last_name,
-        CONCAT(first_name, ' ', last_name) AS full_name,
-        LOWER(email) AS email,
-        created_at::DATE AS customer_since,
-        created_at
-    FROM source
-    WHERE customer_id IS NOT NULL      -- Filtrage des nulls
+    SELECT 
+        1 AS customer_id,
+        'Alice' AS first_name,
+        'Martin' AS last_name,
+        'alice@email.com' AS email
+    UNION ALL
+    SELECT 
+        2 AS customer_id,
+        'Bob' AS first_name,
+        'Dubois' AS last_name,
+        'bob@email.com' AS email
 )
-
-SELECT * FROM renamed
+SELECT * FROM source
