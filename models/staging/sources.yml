@@ -1,0 +1,22 @@
+version: 2
+
+sources:
+  - name: raw_data                  # Nom logique de la source
+    schema: public                   # Schéma où sont les données brutes
+    tables:
+      - name: customers
+        description: "Table brute des clients"
+        columns:
+          - name: customer_id
+            description: "Identifiant unique client"
+          - name: first_name
+          - name: last_name
+          - name: email
+          - name: created_at
+      
+      - name: orders
+        description: "Table brute des commandes"
+        loaded_at_field: order_date   # Pour l'analyse de fraîcheur
+        freshness:                     # Tests de fraîcheur
+          warn_after: {count: 24, period: hour}
+          error_after: {count: 48, period: hour}

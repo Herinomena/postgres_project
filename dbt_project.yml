@@ -1,0 +1,36 @@
+name: 'postgres_project'
+version: '1.0.0'
+config-version: 2
+
+profile: 'postgres_project'
+
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+target-path: "target"
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+models:
+  postgres_project:
+    staging:
+      +materialized: view           # Les staging sont des vues (rapides)
+      +schema: staging
+    marts:
+      intermediate:
+        +materialized: view         # Les intermédiaires en vues
+        +schema: intermediate
+      core:
+        +materialized: table        # Les modèles finaux en tables
+        +schema: core               # Pour la production
+
+seeds:
+  +schema: seeds                    # Les CSV chargés dans un schéma dédié
+
+snapshots:
+  +schema: snapshots                # Historique dans un schéma à part

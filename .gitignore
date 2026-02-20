@@ -1,0 +1,16 @@
+# dbt
+target/
+dbt_packages/
+logs/
+
+# Python
+__pycache__/
+*.pyc
+.env
+venv/
+dbt-env/
+
+# Secrets
+.profiles/
+profiles.yml
+**/.user.yml

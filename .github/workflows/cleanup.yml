@@ -1,0 +1,44 @@
+name: Cleanup CI Schemas
+
+on:
+  pull_request:
+    types: [ closed ]
+
+jobs:
+  cleanup-ci-schemas:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v3
+
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.11'
+
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+
+    - name: Configure dbt profile
+      run: |
+        mkdir -p ~/.dbt
+        cp ci/profiles/profiles.yml ~/.dbt/profiles.yml
+
+    - name: Cleanup PR schemas
+      run: |
+        dbt run-operation drop_pr_schemas --args '{pr_number: ${{ github.event.pull_request.number }}}'
+      env:
+        DBT_HOST: ${{ secrets.POSTGRES_HOST }}
+        DBT_USER: ${{ secrets.POSTGRES_USER }}
+        DBT_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+        DBT_PORT: ${{ secrets.POSTGRES_PORT }}
+        DBT_DBNAME: ${{ secrets.POSTGRES_DB }}
+        DBT_SCHEMA: public
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+
+    - name: Log cleanup
+      run: |
+        echo "✅ Cleanup completed for PR #${{ github.event.pull_request.number }}"

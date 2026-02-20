@@ -1,0 +1,48 @@
+version: 2
+
+models:
+  - name: dim_customers
+    description: "Table des clients avec leurs métriques"
+    columns:
+      - name: customer_id
+        description: "Clé primaire"
+        tests:
+          - unique
+          - not_null
+      
+      - name: email
+        tests:
+          - unique
+          - not_null
+      
+      - name: lifetime_value
+        tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 100000
+    
+    tests:
+      - dbt_utils.expression_is_true:
+          expression: "customer_since <= last_order"
+  
+  - name: fct_orders
+    description: "Table des faits de commandes"
+    columns:
+      - name: order_id
+        tests:
+          - unique
+          - not_null
+      
+      - name: customer_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_customers')
+              field: customer_id
+      
+      - name: amount
+        tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              min_value: 0

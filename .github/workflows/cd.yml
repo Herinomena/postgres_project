@@ -1,0 +1,95 @@
+name: dbt CD - Deploy to Production
+
+on:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  deploy-dbt-production:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v3
+
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.11'
+
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+
+    - name: Configure dbt profile for production
+      run: |
+        mkdir -p ~/.dbt
+        cat > ~/.dbt/profiles.yml << EOF
+        postgres_project:
+          outputs:
+            prod:
+              type: postgres
+              host: ${{ secrets.POSTGRES_HOST_PROD }}
+              user: ${{ secrets.POSTGRES_USER_PROD }}
+              password: ${{ secrets.POSTGRES_PASSWORD_PROD }}
+              port: ${{ secrets.POSTGRES_PORT_PROD }}
+              dbname: ${{ secrets.POSTGRES_DB_PROD }}
+              schema: public
+              threads: 8
+          target: prod
+        EOF
+
+    - name: Get previous manifest for incremental deployment
+      id: download-previous-manifest
+      continue-on-error: true
+      run: |
+        mkdir -p state
+        curl -s -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
+          "https://api.github.com/repos/${{ github.repository }}/actions/artifacts?name=prod-manifest" \
+          | jq -r '.artifacts[0].archive_download_url' \
+          | xargs curl -s -L -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" -o manifest.zip
+        if [ -f manifest.zip ]; then
+          unzip -q manifest.zip -d state/
+          echo "manifest_downloaded=true" >> $GITHUB_OUTPUT
+        fi
+
+    - name: Deploy to production
+      run: |
+        dbt deps
+        
+        if [ "${{ steps.download-previous-manifest.outputs.manifest_downloaded }}" == "true" ] && [ -f "state/manifest.json" ]; then
+          echo "Deploying incrementally - only modified models"
+          cp state/manifest.json ./manifest.json
+          dbt seed --target prod
+          dbt build --select state:modified+ --state ./ --target prod
+        else
+          echo "First deployment - building full project"
+          dbt seed --target prod
+          dbt build --target prod
+        fi
+
+    - name: Upload new manifest
+      uses: actions/upload-artifact@v3
+      with:
+        name: prod-manifest
+        path: target/manifest.json
+        retention-days: 30
+
+    - name: Notify deployment success
+      if: success()
+      uses: actions/github-script@v6
+      with:
+        script: |
+          const runId = process.env.GITHUB_RUN_ID;
+          const repo = process.env.GITHUB_REPOSITORY;
+          
+          github.rest.repos.createCommitStatus({
+            owner: context.repo.owner,
+            repo: context.repo.repo,
+            sha: context.sha,
+            state: 'success',
+            context: 'dbt-production-deploy',
+            description: 'Production deployment completed successfully',
+            target_url: `https://github.com/${repo}/actions/runs/${runId}`
+          });
